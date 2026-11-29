@@ -5,7 +5,6 @@ import {
   YAxis,
   CartesianGrid,
   Tooltip,
-  Legend,
   ResponsiveContainer,
   PieChart,
   Pie,
@@ -33,6 +32,46 @@ const STATUS_COLORS = {
   'Tender Approved': '#6366f1',
 };
 
+/** Custom tick that wraps long road names into two lines cleanly */
+function CustomBarTick({ x, y, payload }) {
+  const raw = payload?.value || '';
+  // Split into two lines of max 12 chars each
+  const words = raw.replace('…', '').split(' ');
+  const lines = [];
+  let current = '';
+  for (const word of words) {
+    if ((current + (current ? ' ' : '') + word).length <= 12) {
+      current = current ? `${current} ${word}` : word;
+    } else {
+      if (current) lines.push(current);
+      current = word.length > 12 ? `${word.slice(0, 11)}…` : word;
+    }
+  }
+  if (current) lines.push(current);
+  const displayLines = lines.slice(0, 2);
+  if (lines.length > 2) {
+    displayLines[1] = `${displayLines[1].slice(0, 10)}…`;
+  }
+
+  return (
+    <g transform={`translate(${x},${y})`}>
+      {displayLines.map((line, i) => (
+        <text
+          key={i}
+          x={0}
+          y={0}
+          dy={14 + i * 13}
+          textAnchor="middle"
+          fill="#475569"
+          fontSize={10}
+        >
+          {line}
+        </text>
+      ))}
+    </g>
+  );
+}
+
 export function DashboardPage({ projects }) {
   const totalProjects = projects.length;
   const totalApproved = projects.reduce((s, p) => s + (Number(p.approvedBudget) || 0), 0);
@@ -43,13 +82,17 @@ export function DashboardPage({ projects }) {
     (p) => p.status === 'In Progress' || p.status === 'Delayed' || p.status === 'Tender Approved'
   ).length;
 
-  // Bar Chart data: Approved vs Released vs Expenditure (in Lakhs)
-  const budgetComparisonData = projects.slice(0, 8).map((p) => ({
-    name: p.roadName.length > 18 ? `${p.roadName.slice(0, 18)}…` : p.roadName,
-    fullName: p.roadName,
-    Approved: Math.round((Number(p.approvedBudget) || 0) / 100000),
-    Expenditure: Math.round((Number(p.reportedExpenditure) || 0) / 100000),
-  }));
+  // Bar Chart data: Approved vs Expenditure (in Lakhs) — short labels
+  const budgetComparisonData = projects.slice(0, 8).map((p) => {
+    // Keep only first 2 meaningful words for clean X-axis labels
+    const shortWords = p.roadName.split(' ').slice(0, 2).join(' ');
+    return {
+      name: shortWords.length > 14 ? `${shortWords.slice(0, 13)}…` : shortWords,
+      fullName: p.roadName,
+      Approved: Math.round((Number(p.approvedBudget) || 0) / 100000),
+      Expenditure: Math.round((Number(p.reportedExpenditure) || 0) / 100000),
+    };
+  });
 
   // Pie Chart data: Status Distribution
   const statusMap = projects.reduce((acc, p) => {
@@ -61,12 +104,17 @@ export function DashboardPage({ projects }) {
     value,
   }));
 
-  // Monthly Trend data (in Lakhs)
-  const monthlyData = MONTHLY_EXPENDITURE_TRENDS.map((item) => ({
-    month: item.month,
-    Released: Math.round(item.released / 100000),
-    Expenditure: Math.round(item.expenditure / 100000),
-  }));
+  // Monthly Trend data (in Lakhs) — shorten month labels e.g. "Jan '25"
+  const monthlyData = MONTHLY_EXPENDITURE_TRENDS.map((item) => {
+    const parts = item.month.split(' ');
+    const shortMonth = parts[0]; // "Jan", "Feb", etc.
+    return {
+      month: shortMonth,
+      fullMonth: item.month,
+      Released: Math.round(item.released / 100000),
+      Expenditure: Math.round(item.expenditure / 100000),
+    };
+  });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -136,89 +184,106 @@ export function DashboardPage({ projects }) {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-        {/* Bar Chart: Approved vs Expenditure */}
-        <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 className="text-lg font-bold text-navy-900">
-                Approved Budget vs. Reported Expenditure
-              </h2>
-              <p className="text-xs text-slate-500">
-                Values shown in ₹ Lakhs (DEMO DATA)
-              </p>
+          {/* Bar Chart: Approved vs Expenditure */}
+          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-lg font-bold text-navy-900">
+                  Approved Budget vs. Reported Expenditure
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Values shown in ₹ Lakhs — hover bars for full project name (DEMO DATA)
+                </p>
+              </div>
+              <DemoBadge />
             </div>
-            <DemoBadge />
-          </div>
 
-          <div className="h-80 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={budgetComparisonData}
-                margin={{ top: 10, right: 16, left: 0, bottom: 32 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis
-                  dataKey="name"
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  angle={-20}
-                  textAnchor="end"
-                  interval={0}
-                />
-                <YAxis
-                  tick={{ fontSize: 11, fill: '#475569' }}
-                  tickFormatter={(v) => `₹${v}L`}
-                />
-                <Tooltip
-                  formatter={(value) => [`₹${value} Lakhs`, '']}
-                  labelFormatter={(_, payload) =>
-                    payload?.[0]?.payload?.fullName || ''
-                  }
-                  contentStyle={{
-                    borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
-                    fontSize: '12px',
-                  }}
-                />
-                <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
-                <Bar
-                  dataKey="Approved"
-                  name="Approved Budget (₹L)"
-                  fill="#0f2342"
-                  radius={[6, 6, 0, 0]}
-                />
-                <Bar
-                  dataKey="Expenditure"
-                  name="Reported Expenditure (₹L)"
-                  fill="#10b981"
-                  radius={[6, 6, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            {/* Legend above chart so it doesn't collide with X-axis */}
+            <div className="flex flex-wrap items-center gap-4 mb-3">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#0f2342' }} />
+                Approved Budget
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#10b981' }} />
+                Reported Expenditure
+              </span>
+            </div>
+
+            <div className="h-96 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={budgetComparisonData}
+                  margin={{ top: 10, right: 16, left: 10, bottom: 56 }}
+                  barCategoryGap="28%"
+                  barGap={4}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis
+                    dataKey="name"
+                    tick={<CustomBarTick />}
+                    interval={0}
+                    height={56}
+                    tickLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11, fill: '#475569' }}
+                    tickFormatter={(v) => `₹${v}L`}
+                    axisLine={false}
+                    tickLine={false}
+                    width={52}
+                  />
+                  <Tooltip
+                    formatter={(value) => [`₹${value} Lakhs`, '']}
+                    labelFormatter={(_, payload) =>
+                      payload?.[0]?.payload?.fullName || ''
+                    }
+                    contentStyle={{
+                      borderRadius: '12px',
+                      border: '1px solid #e2e8f0',
+                      fontSize: '12px',
+                    }}
+                    cursor={{ fill: '#f1f5f9' }}
+                  />
+                  <Bar
+                    dataKey="Approved"
+                    name="Approved Budget (₹L)"
+                    fill="#0f2342"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                  />
+                  <Bar
+                    dataKey="Expenditure"
+                    name="Reported Expenditure (₹L)"
+                    fill="#10b981"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={36}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-        </div>
 
         {/* Pie Chart: Project Status Distribution */}
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 className="text-lg font-bold text-navy-900">
-                Project Status Distribution
-              </h2>
-              <p className="text-xs text-slate-500">
-                Share of projects by current stage
-              </p>
-            </div>
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-navy-900">
+              Project Status Distribution
+            </h2>
+            <p className="text-xs text-slate-500">
+              Share of projects by current stage
+            </p>
           </div>
 
-          <div className="h-64 w-full">
+          <div className="h-52 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
                   data={statusChartData}
                   cx="50%"
                   cy="50%"
-                  innerRadius={55}
-                  outerRadius={85}
+                  innerRadius={48}
+                  outerRadius={76}
                   paddingAngle={4}
                   dataKey="value"
                 >
@@ -237,7 +302,6 @@ export function DashboardPage({ projects }) {
                     fontSize: '12px',
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: '12px' }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -280,11 +344,23 @@ export function DashboardPage({ projects }) {
           <DemoBadge />
         </div>
 
+        {/* Legend above chart */}
+        <div className="flex flex-wrap items-center gap-4 mb-3">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+            <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#0f2342' }} />
+            Funds Released
+          </span>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+            <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#059669' }} />
+            Reported Expenditure
+          </span>
+        </div>
+
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={monthlyData}
-              margin={{ top: 10, right: 16, left: 0, bottom: 0 }}
+              margin={{ top: 10, right: 16, left: 10, bottom: 0 }}
             >
               <defs>
                 <linearGradient id="colorReleased" x1="0" y1="0" x2="0" y2="1">
@@ -296,21 +372,32 @@ export function DashboardPage({ projects }) {
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#475569' }} />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+              <XAxis
+                dataKey="month"
+                tick={{ fontSize: 11, fill: '#475569' }}
+                tickLine={false}
+                axisLine={false}
+                interval={0}
+              />
               <YAxis
                 tick={{ fontSize: 11, fill: '#475569' }}
                 tickFormatter={(v) => `₹${v}L`}
+                axisLine={false}
+                tickLine={false}
+                width={52}
               />
               <Tooltip
                 formatter={(value) => [`₹${value} Lakhs`, '']}
+                labelFormatter={(label, payload) =>
+                  payload?.[0]?.payload?.fullMonth || label
+                }
                 contentStyle={{
                   borderRadius: '12px',
                   border: '1px solid #e2e8f0',
                   fontSize: '12px',
                 }}
               />
-              <Legend wrapperStyle={{ fontSize: '12px' }} />
               <Area
                 type="monotone"
                 dataKey="Released"
@@ -319,6 +406,7 @@ export function DashboardPage({ projects }) {
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#colorReleased)"
+                dot={false}
               />
               <Area
                 type="monotone"
@@ -328,6 +416,7 @@ export function DashboardPage({ projects }) {
                 strokeWidth={2}
                 fillOpacity={1}
                 fill="url(#colorExpenditure)"
+                dot={false}
               />
             </AreaChart>
           </ResponsiveContainer>
