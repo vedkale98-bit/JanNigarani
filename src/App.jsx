@@ -18,6 +18,9 @@ import { FeedbackPage } from './pages/FeedbackPage';
 import { RtiInfoPage } from './pages/RtiInfoPage';
 import { AdminDemoPage } from './pages/AdminDemoPage';
 import { LoginPage } from './pages/LoginPage';
+import { PeopleLoginPage } from './pages/PeopleLoginPage';
+import { AdminLoginPage } from './pages/AdminLoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -43,7 +46,7 @@ function AdminAccessPrompt({ session }) {
             : 'Please sign in with the Demo Admin account to access the Admin Demo Panel.'}
         </p>
         <Link
-          to="/login?role=admin"
+          to="/login/admin"
           className="mt-6 inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition"
         >
           <LogIn className="h-4 w-4 text-emerald-400" />
@@ -126,10 +129,21 @@ export default function App() {
               element={
                 <LoginPage
                   session={session}
-                  onLogin={handleLogin}
                   onLogout={handleLogout}
                 />
               }
+            />
+            <Route
+              path="/login/people"
+              element={<PeopleLoginPage onLogin={handleLogin} />}
+            />
+            <Route
+              path="/login/admin"
+              element={<AdminLoginPage onLogin={handleLogin} />}
+            />
+            <Route
+              path="/register"
+              element={<RegisterPage onLogin={handleLogin} />}
             />
             <Route
               path="/admin"
