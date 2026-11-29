@@ -8,8 +8,10 @@ import {
   KeyRound,
   Info,
   ArrowRight,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
-import { registerDemoUser } from '../utils/authDemo';
+import { createDemoSession, registerDemoUser } from '../utils/authDemo';
 import { DemoBadge } from '../components/DemoBadge';
 
 export function RegisterPage({ onLogin }) {
@@ -18,10 +20,12 @@ export function RegisterPage({ onLogin }) {
   const [email, setEmail] = useState('');
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -42,18 +46,16 @@ export function RegisterPage({ onLogin }) {
       return;
     }
 
-    const res = registerDemoUser({ name, email, passcode, role });
+    setLoading(true);
+    const res = await registerDemoUser({ name, email, passcode, role });
+    setLoading(false);
+
     if (res.error) {
       setError(res.error);
       return;
     }
 
-    onLogin({
-      role: res.user.role,
-      name: res.user.name,
-      email: res.user.email,
-      loggedInAt: new Date().toISOString(),
-    });
+    onLogin(createDemoSession(res.user));
     navigate(res.user.role === 'admin' ? '/admin' : '/projects');
   };
 
@@ -105,7 +107,7 @@ export function RegisterPage({ onLogin }) {
         <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-950">
           <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
           <span>
-            <strong>Prototype Registration:</strong> Saved locally in your browser&apos;s storage for demonstration only.
+            <strong>Prototype Registration:</strong> Your passcode is SHA-256 hashed and saved locally in your browser for demonstration only.
           </span>
         </div>
 
@@ -156,12 +158,20 @@ export function RegisterPage({ onLogin }) {
               <div className="relative">
                 <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                 <input
-                  type="password"
+                  type={showPasscode ? 'text' : 'password'}
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
                   placeholder="Min 4 chars"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-9 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPasscode((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  aria-label="Toggle passcode visibility"
+                >
+                  {showPasscode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             </div>
 
@@ -170,7 +180,7 @@ export function RegisterPage({ onLogin }) {
                 Confirm Passcode *
               </label>
               <input
-                type="password"
+                type={showPasscode ? 'text' : 'password'}
                 value={confirmPasscode}
                 onChange={(e) => setConfirmPasscode(e.target.value)}
                 placeholder="Repeat passcode"
@@ -181,14 +191,17 @@ export function RegisterPage({ onLogin }) {
 
           <button
             type="submit"
-            className={`w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white transition cursor-pointer ${
+            disabled={loading}
+            className={`w-full inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-white disabled:opacity-60 transition cursor-pointer ${
               role === 'admin'
                 ? 'bg-navy-900 hover:bg-navy-800'
                 : 'bg-emerald-600 hover:bg-emerald-500'
             }`}
           >
             <UserPlus className="h-4 w-4" />
-            Create {role === 'admin' ? 'Admin Demo' : 'Citizen'} Account
+            {loading
+              ? 'Creating Account...'
+              : `Create ${role === 'admin' ? 'Admin Demo' : 'Citizen'} Account`}
           </button>
         </form>
 
