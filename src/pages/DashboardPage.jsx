@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   BarChart,
   Bar,
@@ -20,10 +21,9 @@ import {
   CheckCircle2,
   Clock,
 } from 'lucide-react';
-import { MONTHLY_EXPENDITURE_TRENDS } from '../data/projectsData';
+import { apiRequest } from '../utils/api';
 import { formatCompactINR, formatINR } from '../utils/formatters';
 import { StatCard } from '../components/StatCard';
-import { DemoBadge } from '../components/DemoBadge';
 
 const STATUS_COLORS = {
   Completed: '#10b981',
@@ -32,10 +32,8 @@ const STATUS_COLORS = {
   'Tender Approved': '#6366f1',
 };
 
-/** Custom tick that wraps long road names into two lines cleanly */
 function CustomBarTick({ x, y, payload }) {
   const raw = payload?.value || '';
-  // Split into two lines of max 12 chars each
   const words = raw.replace('…', '').split(' ');
   const lines = [];
   let current = '';
@@ -73,6 +71,14 @@ function CustomBarTick({ x, y, payload }) {
 }
 
 export function DashboardPage({ projects }) {
+  const [monthlyTrends, setMonthlyTrends] = useState([]);
+
+  useEffect(() => {
+    apiRequest('/api/analytics')
+      .then((data) => setMonthlyTrends(data.monthlyTrends || []))
+      .catch(() => {});
+  }, []);
+
   const totalProjects = projects.length;
   const totalApproved = projects.reduce((s, p) => s + (Number(p.approvedBudget) || 0), 0);
   const totalReleased = projects.reduce((s, p) => s + (Number(p.fundsReleased) || 0), 0);
@@ -82,9 +88,7 @@ export function DashboardPage({ projects }) {
     (p) => p.status === 'In Progress' || p.status === 'Delayed' || p.status === 'Tender Approved'
   ).length;
 
-  // Bar Chart data: Approved vs Expenditure (in Lakhs) — short labels
   const budgetComparisonData = projects.slice(0, 8).map((p) => {
-    // Keep only first 2 meaningful words for clean X-axis labels
     const shortWords = p.roadName.split(' ').slice(0, 2).join(' ');
     return {
       name: shortWords.length > 14 ? `${shortWords.slice(0, 13)}…` : shortWords,
@@ -94,7 +98,6 @@ export function DashboardPage({ projects }) {
     };
   });
 
-  // Pie Chart data: Status Distribution
   const statusMap = projects.reduce((acc, p) => {
     acc[p.status] = (acc[p.status] || 0) + 1;
     return acc;
@@ -104,36 +107,26 @@ export function DashboardPage({ projects }) {
     value,
   }));
 
-  // Monthly Trend data (in Lakhs) — shorten month labels e.g. "Jan '25"
-  const monthlyData = MONTHLY_EXPENDITURE_TRENDS.map((item) => {
-    const parts = item.month.split(' ');
-    const shortMonth = parts[0]; // "Jan", "Feb", etc.
-    return {
-      month: shortMonth,
-      fullMonth: item.month,
-      Released: Math.round(item.released / 100000),
-      Expenditure: Math.round(item.expenditure / 100000),
-    };
-  });
+  const monthlyData = monthlyTrends.map((item) => ({
+    month: item.month.split(' ')[0],
+    fullMonth: item.month,
+    Released: Math.round(item.released / 100000),
+    Expenditure: Math.round(item.expenditure / 100000),
+  }));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <DemoBadge />
-            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              Financial Overview
-            </span>
-          </div>
-          <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
-            Maharashtra Road Transparency Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Aggregated sample overview of sanctioned road budgets, funds released, and reported expenditure.
-          </p>
-        </div>
+      <div className="mb-8">
+        <span className="inline-block rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">
+          Financial Overview
+        </span>
+        <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
+          Maharashtra Road Transparency Dashboard
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Aggregated overview of sanctioned road budgets, funds released, and reported expenditure.
+        </p>
       </div>
 
       {/* 6 KPI Cards */}
@@ -141,7 +134,7 @@ export function DashboardPage({ projects }) {
         <StatCard
           title="Total Road Projects"
           value={totalProjects}
-          subtitle="Across Maharashtra districts (DEMO)"
+          subtitle="Across Maharashtra districts"
           icon={Route}
           accent="navy"
         />
@@ -169,7 +162,7 @@ export function DashboardPage({ projects }) {
         <StatCard
           title="Completed Projects"
           value={completedCount}
-          subtitle="100% physical completion (DEMO)"
+          subtitle="100% physical completion"
           icon={CheckCircle2}
           accent="emerald"
         />
@@ -184,87 +177,81 @@ export function DashboardPage({ projects }) {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
-          {/* Bar Chart: Approved vs Expenditure */}
-          <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between gap-2 mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-navy-900">
-                  Approved Budget vs. Reported Expenditure
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Values shown in ₹ Lakhs — hover bars for full project name (DEMO DATA)
-                </p>
-              </div>
-              <DemoBadge />
-            </div>
-
-            {/* Legend above chart so it doesn't collide with X-axis */}
-            <div className="flex flex-wrap items-center gap-4 mb-3">
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#0f2342' }} />
-                Approved Budget
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
-                <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#10b981' }} />
-                Reported Expenditure
-              </span>
-            </div>
-
-            <div className="h-96 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={budgetComparisonData}
-                  margin={{ top: 10, right: 16, left: 10, bottom: 56 }}
-                  barCategoryGap="28%"
-                  barGap={4}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
-                  <XAxis
-                    dataKey="name"
-                    tick={<CustomBarTick />}
-                    interval={0}
-                    height={56}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    tick={{ fontSize: 11, fill: '#475569' }}
-                    tickFormatter={(v) => `₹${v}L`}
-                    axisLine={false}
-                    tickLine={false}
-                    width={52}
-                  />
-                  <Tooltip
-                    formatter={(value) => [`₹${value} Lakhs`, '']}
-                    labelFormatter={(_, payload) =>
-                      payload?.[0]?.payload?.fullName || ''
-                    }
-                    contentStyle={{
-                      borderRadius: '12px',
-                      border: '1px solid #e2e8f0',
-                      fontSize: '12px',
-                    }}
-                    cursor={{ fill: '#f1f5f9' }}
-                  />
-                  <Bar
-                    dataKey="Approved"
-                    name="Approved Budget (₹L)"
-                    fill="#0f2342"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={36}
-                  />
-                  <Bar
-                    dataKey="Expenditure"
-                    name="Reported Expenditure (₹L)"
-                    fill="#10b981"
-                    radius={[6, 6, 0, 0]}
-                    maxBarSize={36}
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+        <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-navy-900">
+              Approved Budget vs. Reported Expenditure
+            </h2>
+            <p className="text-xs text-slate-500">
+              Values shown in ₹ Lakhs — hover bars for full project name
+            </p>
           </div>
 
-        {/* Pie Chart: Project Status Distribution */}
+          <div className="flex flex-wrap items-center gap-4 mb-3">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+              <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#0f2342' }} />
+              Approved Budget
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+              <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#10b981' }} />
+              Reported Expenditure
+            </span>
+          </div>
+
+          <div className="h-96 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={budgetComparisonData}
+                margin={{ top: 10, right: 16, left: 10, bottom: 56 }}
+                barCategoryGap="28%"
+                barGap={4}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <XAxis
+                  dataKey="name"
+                  tick={<CustomBarTick />}
+                  interval={0}
+                  height={56}
+                  tickLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11, fill: '#475569' }}
+                  tickFormatter={(v) => `₹${v}L`}
+                  axisLine={false}
+                  tickLine={false}
+                  width={52}
+                />
+                <Tooltip
+                  formatter={(value) => [`₹${value} Lakhs`, '']}
+                  labelFormatter={(_, payload) =>
+                    payload?.[0]?.payload?.fullName || ''
+                  }
+                  contentStyle={{
+                    borderRadius: '12px',
+                    border: '1px solid #e2e8f0',
+                    fontSize: '12px',
+                  }}
+                  cursor={{ fill: '#f1f5f9' }}
+                />
+                <Bar
+                  dataKey="Approved"
+                  name="Approved Budget (₹L)"
+                  fill="#0f2342"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={36}
+                />
+                <Bar
+                  dataKey="Expenditure"
+                  name="Reported Expenditure (₹L)"
+                  fill="#10b981"
+                  radius={[6, 6, 0, 0]}
+                  maxBarSize={36}
+                />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="mb-4">
             <h2 className="text-lg font-bold text-navy-900">
@@ -322,7 +309,7 @@ export function DashboardPage({ projects }) {
                   {item.name}
                 </span>
                 <span className="font-bold text-navy-900">
-                  {item.value} ({Math.round((item.value / totalProjects) * 100)}%)
+                  {item.value} ({totalProjects > 0 ? Math.round((item.value / totalProjects) * 100) : 0}%)
                 </span>
               </div>
             ))}
@@ -332,19 +319,15 @@ export function DashboardPage({ projects }) {
 
       {/* Monthly Expenditure Trends */}
       <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
-          <div>
-            <h2 className="text-lg font-bold text-navy-900">
-              Monthly Funds Released &amp; Expenditure Trends (2025)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Simulated monthly cashflow across Maharashtra sample projects in ₹ Lakhs (DEMO DATA)
-            </p>
-          </div>
-          <DemoBadge />
+        <div className="mb-4">
+          <h2 className="text-lg font-bold text-navy-900">
+            Monthly Funds Released &amp; Expenditure Trends (2025)
+          </h2>
+          <p className="text-xs text-slate-500">
+            Monthly cashflow across Maharashtra projects in ₹ Lakhs
+          </p>
         </div>
 
-        {/* Legend above chart */}
         <div className="flex flex-wrap items-center gap-4 mb-3">
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
             <span className="inline-block h-3 w-3 rounded-sm" style={{ background: '#0f2342' }} />

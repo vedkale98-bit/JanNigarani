@@ -1,17 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Plus,
   Pencil,
+  Trash2,
   RotateCcw,
   CheckCircle2,
   Camera,
   ShieldCheck,
   X,
+  MessageSquareText,
 } from 'lucide-react';
-import { PHOTO_PRESETS, PROJECT_STATUSES } from '../data/projectsData';
+import { apiRequest } from '../utils/api';
+import {
+  PHOTO_PRESETS,
+  PROJECT_STATUSES,
+  FEEDBACK_STATUSES,
+} from '../data/projectsData';
 import { formatINR, clampPercent } from '../utils/formatters';
 import { StatusBadge } from '../components/StatusBadge';
-import { DemoBadge } from '../components/DemoBadge';
 
 const EMPTY_FORM = {
   id: '',
@@ -20,6 +26,7 @@ const EMPTY_FORM = {
   district: 'Pune',
   department: 'Public Works Department (PWD)',
   contractorName: '',
+  contractorContact: '',
   approvedBudget: 5000000,
   fundsReleased: 2500000,
   reportedExpenditure: 1000000,
@@ -32,23 +39,35 @@ const EMPTY_FORM = {
   description: '',
 };
 
-export function AdminDemoPage({
+export function AdminPage({
   projects,
+  session,
   onAddProject,
   onUpdateProject,
-  onResetProjects,
+  onDeleteProject,
+  onAddPhoto,
+  onRestoreDefaults,
 }) {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [photoProjectId, setPhotoProjectId] = useState(projects[0]?.id || '');
+  const activePhotoProjectId = photoProjectId || projects[0]?.id || '';
   const [photoUrl, setPhotoUrl] = useState(PHOTO_PRESETS[0].url);
   const [photoCaption, setPhotoCaption] = useState('');
+  const [feedbackList, setFeedbackList] = useState([]);
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
   const [formError, setFormError] = useState('');
 
+  useEffect(() => {
+    apiRequest('/api/feedback')
+      .then((data) => setFeedbackList(data.feedback || []))
+      .catch(() => {});
+  }, []);
+
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 4000);
+    setTimeout(() => setToast(''), 4500);
   };
 
   const handleEditClick = (project) => {
@@ -60,6 +79,7 @@ export function AdminDemoPage({
       district: project.district,
       department: project.department,
       contractorName: project.contractorName,
+      contractorContact: project.contractorContact || '',
       approvedBudget: project.approvedBudget,
       fundsReleased: project.fundsReleased,
       reportedExpenditure: project.reportedExpenditure,
@@ -81,8 +101,9 @@ export function AdminDemoPage({
     setFormError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setFormError('');
     if (!form.roadName.trim() || !form.district.trim() || !form.contractorName.trim()) {
       setFormError('Road Name, District, and Contractor Name are required.');
       return;
@@ -97,61 +118,66 @@ export function AdminDemoPage({
       lengthKm: Number(form.lengthKm) || 1.0,
     };
 
-    if (editingId) {
-      const existing = projects.find((p) => p.id === editingId);
-      onUpdateProject({
-        ...existing,
-        ...payload,
-      });
-      showToast(`Updated demo project "${payload.roadName}".`);
-      setEditingId(null);
-      setForm(EMPTY_FORM);
-    } else {
-      const generatedId =
-        form.id.trim() ||
-        `MH-${form.district.slice(0, 3).toUpperCase()}-2025-${Math.floor(100 + Math.random() * 899)}`;
-      const newProject = {
-        ...payload,
-        id: generatedId,
-        contractorContact: 'demo-contractor@example.in (DEMO)',
-        photos: [
-          {
-            url: PHOTO_PRESETS[0].url,
-            caption: `${payload.roadName} site progress (DEMO DATA)`,
-            date: new Date().toISOString().slice(0, 10),
-          },
-        ],
-        timeline: [
-          { phase: 'Tender Published & Awarded', date: payload.startDate, completed: true },
-          { phase: 'Construction & Surfacing', date: payload.expectedCompletionDate, completed: payload.status === 'Completed' },
-        ],
-        documents: [
-          { title: `Tender Notice (${generatedId})`, status: 'Available (DEMO)', refNo: `TN-${generatedId}` },
-          { title: 'Work Order', status: 'Available (DEMO)', refNo: `WO-${generatedId}` },
-        ],
-      };
-      onAddProject(newProject);
-      showToast(`Added new demo project "${newProject.roadName}".`);
-      setForm(EMPTY_FORM);
+    setSaving(true);
+    try {
+      if (editingId) {
+        await onUpdateProject(editingId, payload);
+        showToast(`Updated project "${payload.roadName}" in database.`);
+        setEditingId(null);
+        setForm(EMPTY_FORM);
+      } else {
+        const created = await onAddProject(payload);
+        showToast(`Published new project "${created.roadName}" (${created.id}).`);
+        setForm(EMPTY_FORM);
+      }
+    } catch (err) {
+      setFormError(err.message || 'Failed to save project.');
+    } finally {
+      setSaving(false);
     }
-    setFormError('');
   };
 
-  const handleAddPhoto = (e) => {
+  const handleDelete = async (project) => {
+    if (!window.confirm(`Delete project "${project.roadName}" (${project.id})?`)) {
+      return;
+    }
+    try {
+      await onDeleteProject(project.id);
+      if (editingId === project.id) handleCancelEdit();
+      showToast(`Removed project "${project.roadName}".`);
+    } catch (err) {
+      setFormError(err.message || 'Failed to delete project.');
+    }
+  };
+
+  const handleAddPhoto = async (e) => {
     e.preventDefault();
-    const target = projects.find((p) => p.id === photoProjectId);
-    if (!target) return;
-    const nextPhotos = [
-      ...(target.photos || []),
-      {
+    if (!activePhotoProjectId) return;
+    try {
+      const updated = await onAddPhoto(activePhotoProjectId, {
         url: photoUrl.trim() || PHOTO_PRESETS[0].url,
-        caption: photoCaption.trim() || `${target.roadName} site update (DEMO DATA)`,
-        date: new Date().toISOString().slice(0, 10),
-      },
-    ];
-    onUpdateProject({ ...target, photos: nextPhotos });
-    setPhotoCaption('');
-    showToast(`Added construction photo to "${target.roadName}".`);
+        caption: photoCaption.trim(),
+      });
+      setPhotoCaption('');
+      showToast(`Attached site photo to "${updated.roadName}".`);
+    } catch (err) {
+      setFormError(err.message || 'Failed to attach photo.');
+    }
+  };
+
+  const handleFeedbackUpdate = async (entryId, nextStatus, adminNote) => {
+    try {
+      const data = await apiRequest(`/api/feedback/${encodeURIComponent(entryId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus, adminNote }),
+      });
+      setFeedbackList((prev) =>
+        prev.map((item) => (item.id === entryId ? data.entry : item))
+      );
+      showToast(`Updated observation ${data.entry.referenceNo} to "${nextStatus}".`);
+    } catch (err) {
+      setFormError(err.message || 'Failed to update observation.');
+    }
   };
 
   return (
@@ -159,32 +185,30 @@ export function AdminDemoPage({
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <div className="flex items-center gap-2 mb-2">
-            <DemoBadge />
-            <span className="inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Local Browser Storage Only
-            </span>
-          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Authorized Official Session &bull; {session?.department || 'Public Works'}
+          </span>
           <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
-            Admin Demo Panel
+            Department Administration Portal
           </h1>
           <p className="mt-1 text-sm text-slate-600">
-            Add road projects, update statuses, adjust financial figures, or attach construction photos. All edits persist in your browser&apos;s localStorage.
+            Create or update road infrastructure records, publish expenditure figures, attach inspection photos, and resolve citizen observations.
           </p>
         </div>
 
         <button
           type="button"
-          onClick={() => {
-            onResetProjects();
+          onClick={async () => {
+            if (!window.confirm('Restore baseline Maharashtra road registry records?')) return;
+            await onRestoreDefaults();
             handleCancelEdit();
-            showToast('Reset demo dataset to initial Maharashtra records.');
+            showToast('Restored baseline Maharashtra road registry.');
           }}
           className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition self-start cursor-pointer"
         >
           <RotateCcw className="h-4 w-4" />
-          Reset Demo Data
+          Restore Baseline Registry
         </button>
       </div>
 
@@ -205,7 +229,7 @@ export function AdminDemoPage({
         <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-center justify-between mb-5">
             <h2 className="text-lg font-bold text-navy-900">
-              {editingId ? `Edit Project (${editingId})` : 'Add New Road Project (DEMO)'}
+              {editingId ? `Edit Project (${editingId})` : 'Publish New Road Project'}
             </h2>
             {editingId && (
               <button
@@ -378,10 +402,19 @@ export function AdminDemoPage({
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 transition cursor-pointer"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-navy-900 px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 transition cursor-pointer"
             >
-              {editingId ? <CheckCircle2 className="h-4 w-4 text-emerald-400" /> : <Plus className="h-4 w-4 text-emerald-400" />}
-              {editingId ? 'Save Project Changes' : 'Add Demo Project'}
+              {editingId ? (
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+              ) : (
+                <Plus className="h-4 w-4 text-emerald-400" />
+              )}
+              {saving
+                ? 'Saving...'
+                : editingId
+                ? 'Save Project Changes'
+                : 'Publish Road Project'}
             </button>
           </form>
         </div>
@@ -390,7 +423,7 @@ export function AdminDemoPage({
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm self-start">
           <h2 className="text-lg font-bold text-navy-900 flex items-center gap-2 mb-4">
             <Camera className="h-5 w-5 text-emerald-600" />
-            Add Construction Photo
+            Attach Inspection Photo
           </h2>
           <form onSubmit={handleAddPhoto} className="space-y-4">
             <div>
@@ -398,7 +431,7 @@ export function AdminDemoPage({
                 Select Project
               </label>
               <select
-                value={photoProjectId}
+                value={activePhotoProjectId}
                 onChange={(e) => setPhotoProjectId(e.target.value)}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none"
               >
@@ -412,7 +445,7 @@ export function AdminDemoPage({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Choose Preset Photo
+                Site Image Template
               </label>
               <select
                 value={photoUrl}
@@ -429,7 +462,7 @@ export function AdminDemoPage({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Or Custom Image URL
+                Custom Image URL
               </label>
               <input
                 type="url"
@@ -467,9 +500,8 @@ export function AdminDemoPage({
       <div className="mt-10 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <h2 className="text-lg font-bold text-navy-900">
-            Manage Demo Projects ({projects.length})
+            Manage Road Projects ({projects.length})
           </h2>
-          <DemoBadge />
         </div>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
@@ -480,7 +512,7 @@ export function AdminDemoPage({
                 <th className="px-4 py-3 font-semibold">Approved / Spent</th>
                 <th className="px-4 py-3 font-semibold">Status</th>
                 <th className="px-4 py-3 font-semibold">Progress</th>
-                <th className="px-4 py-3 font-semibold text-right">Action</th>
+                <th className="px-4 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -505,7 +537,7 @@ export function AdminDemoPage({
                   <td className="px-4 py-3 font-bold text-navy-900">
                     {clampPercent(p.progress)}%
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-4 py-3 text-right whitespace-nowrap space-x-2">
                     <button
                       type="button"
                       onClick={() => handleEditClick(p)}
@@ -514,12 +546,100 @@ export function AdminDemoPage({
                       <Pencil className="h-3.5 w-3.5" />
                       Edit
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(p)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                      title="Delete project"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Citizen Observation Review Queue */}
+      <div className="mt-10 rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center gap-2">
+          <MessageSquareText className="h-5 w-5 text-emerald-600" />
+          <h2 className="text-lg font-bold text-navy-900">
+            Citizen Observations Queue ({feedbackList.length})
+          </h2>
+        </div>
+
+        {feedbackList.length === 0 ? (
+          <p className="p-6 text-xs text-slate-500">No citizen observations submitted yet.</p>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {feedbackList.map((item) => (
+              <FeedbackAdminRow
+                key={item.id}
+                item={item}
+                onSave={handleFeedbackUpdate}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function FeedbackAdminRow({ item, onSave }) {
+  const [status, setStatus] = useState(item.status);
+  const [note, setNote] = useState(item.adminNote || '');
+  const [saving, setSaving] = useState(false);
+
+  const handleSave = async () => {
+    setSaving(true);
+    await onSave(item.id, status, note);
+    setSaving(false);
+  };
+
+  return (
+    <div className="p-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="space-y-1 max-w-2xl">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="font-mono font-bold text-navy-900 bg-slate-100 px-2 py-0.5 rounded">
+            {item.referenceNo}
+          </span>
+          <span className="font-bold text-navy-900">{item.projectName}</span>
+          <span className="text-slate-500">by {item.citizenName}</span>
+        </div>
+        <p className="text-xs text-slate-700">{item.description}</p>
+      </div>
+
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-navy-900"
+        >
+          {FEEDBACK_STATUSES.map((st) => (
+            <option key={st} value={st}>
+              {st}
+            </option>
+          ))}
+        </select>
+        <input
+          type="text"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Official remark..."
+          className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-800 sm:w-56"
+        />
+        <button
+          type="button"
+          onClick={handleSave}
+          disabled={saving}
+          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60 cursor-pointer"
+        >
+          {saving ? 'Saving...' : 'Update'}
+        </button>
       </div>
     </div>
   );

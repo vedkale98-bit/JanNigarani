@@ -12,7 +12,6 @@ import {
 } from 'recharts';
 import { IndianRupee, AlertCircle, ArrowRight, Wallet, CheckCircle2, Coins } from 'lucide-react';
 import { formatINR, formatCompactINR } from '../utils/formatters';
-import { DemoBadge } from '../components/DemoBadge';
 
 export function MoneyTrackerPage({ projects }) {
   const [selectedId, setSelectedId] = useState(projects[0]?.id || '');
@@ -52,12 +51,9 @@ export function MoneyTrackerPage({ projects }) {
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center gap-2 mb-2">
-          <DemoBadge />
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Public Fund Accounting View
-          </span>
-        </div>
+        <span className="inline-block rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-2">
+          Public Fund Accounting View
+        </span>
         <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
           Money Tracker: Budget vs. Release vs. Expenditure
         </h1>
@@ -67,17 +63,17 @@ export function MoneyTrackerPage({ projects }) {
       </div>
 
       {/* Important Accounting Distinction Banner */}
-      <div className="mb-8 rounded-2xl border border-amber-300 bg-amber-50 p-5 flex items-start gap-3">
-        <AlertCircle className="h-5 w-5 text-amber-700 shrink-0 mt-0.5" />
-        <div className="text-xs sm:text-sm text-amber-950 space-y-1">
-          <p className="font-bold">
-            Important Financial Distinction (DEMO DATA)
+      <div className="mb-8 rounded-2xl border border-sky-200 bg-sky-50/70 p-5 flex items-start gap-3">
+        <AlertCircle className="h-5 w-5 text-sky-700 shrink-0 mt-0.5" />
+        <div className="text-xs sm:text-sm text-slate-800 space-y-1">
+          <p className="font-bold text-navy-900">
+            Public Accounting Definitions
           </p>
           <p className="leading-relaxed">
-            <strong>Approved Project Cost</strong> is the upper sanction limit,{' '}
+            <strong>Approved Project Cost</strong> is the upper administrative sanction limit,{' '}
             <strong>Amount Released</strong> is the tranche transferred to the implementing agency, and{' '}
-            <strong>Reported Expenditure</strong> is the billed work value.{' '}
-            <strong>Unspent Released Funds</strong> equals <em>Amount Released minus Reported Expenditure</em> where supported by sample records. The difference between Approved Cost and Expenditure is <strong>not</strong> assumed to be an available government cash balance.
+            <strong>Reported Expenditure</strong> is the certified billed work value.{' '}
+            <strong>Unspent Released Funds</strong> equals <em>Amount Released minus Reported Expenditure</em> on record.
           </p>
         </div>
       </div>
@@ -142,7 +138,7 @@ export function MoneyTrackerPage({ projects }) {
                 Inspect Individual Project Fund Flow
               </h2>
               <p className="text-xs text-slate-500">
-                Select any Maharashtra demo project to inspect its 3-stage money flow.
+                Select any Maharashtra road project to inspect its 3-stage money flow.
               </p>
             </div>
             <select
@@ -200,16 +196,13 @@ export function MoneyTrackerPage({ projects }) {
 
       {/* Multi-Project Grouped Bar Chart */}
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm mb-8">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-lg font-bold text-navy-900">
-              Project-by-Project Financial Comparison
-            </h2>
-            <p className="text-xs text-slate-500">
-              Approved vs. Released vs. Reported Expenditure in ₹ Lakhs (DEMO DATA)
-            </p>
-          </div>
-          <DemoBadge />
+        <div className="mb-4">
+          <h2 className="text-lg font-bold text-navy-900">
+            Project-by-Project Financial Comparison
+          </h2>
+          <p className="text-xs text-slate-500">
+            Approved vs. Released vs. Reported Expenditure in ₹ Lakhs
+          </p>
         </div>
         <div className="h-80 w-full">
           <ResponsiveContainer width="100%" height="100%">

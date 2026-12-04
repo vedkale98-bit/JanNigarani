@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
-import { Landmark, ExternalLink } from 'lucide-react';
-import { DemoBadge } from './DemoBadge';
+import { Landmark, ExternalLink, ShieldCheck } from 'lucide-react';
+
+const CURRENT_YEAR = new Date().getFullYear();
 
 export function Footer() {
   return (
@@ -13,10 +14,13 @@ export function Footer() {
                 <Landmark className="h-5 w-5" />
               </div>
               <span className="text-lg font-bold text-white">JanNigrani</span>
-              <DemoBadge />
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
+                <ShieldCheck className="h-3 w-3" />
+                Open Civic Portal
+              </span>
             </div>
             <p className="mt-3 text-sm text-slate-400 leading-relaxed">
-              A civic-tech prototype empowering citizens to inspect public road construction budgets, fund releases, and reported expenditure—inspired by the Right to Information Act, 2005.
+              A citizen-first public infrastructure transparency platform empowering residents to inspect road construction budgets, treasury fund releases, and reported expenditure under the spirit of the RTI Act, 2005.
             </p>
           </div>
 
@@ -42,12 +46,12 @@ export function Footer() {
               </li>
               <li>
                 <Link to="/feedback" className="hover:text-emerald-400 transition">
-                  Citizen Feedback Demo
+                  Citizen Feedback &amp; Observations
                 </Link>
               </li>
               <li>
                 <Link to="/admin" className="hover:text-emerald-400 transition">
-                  Admin Demo Panel
+                  Department Admin Portal
                 </Link>
               </li>
             </ul>
@@ -58,7 +62,7 @@ export function Footer() {
               Official RTI Resources
             </h3>
             <p className="mt-3 text-xs text-slate-400 leading-relaxed">
-              This is a frontend demonstration prototype using fictional sample data. To file an actual RTI request in India, visit the official government portals:
+              Citizens seeking certified government records or filing formal Right to Information requests in India can access official national portals directly:
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <a
@@ -82,9 +86,9 @@ export function Footer() {
 
         <div className="mt-10 border-t border-navy-800 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
           <p>
-            JanNigrani Prototype &bull; All records displayed are fictional DEMO DATA for educational &amp; hackathon demonstration.
+            &copy; {CURRENT_YEAR} JanNigrani &bull; Public Road Infrastructure Transparency Platform
           </p>
-          <p>Inspired by Right to Information (RTI) Act, 2005</p>
+          <p>Aligned with Right to Information (RTI) Act, 2005 &bull; Proactive Disclosure</p>
         </div>
       </div>
     </footer>

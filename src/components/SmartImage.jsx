@@ -11,7 +11,7 @@ export function SmartImage({ src, alt, className = '' }) {
       >
         <HardHat className="h-8 w-8 text-emerald-400 mb-2" />
         <span className="text-xs font-medium text-slate-300 line-clamp-2">
-          {alt || 'Road Construction Site (DEMO DATA)'}
+          {alt || 'Road Construction Site'}
         </span>
       </div>
     );

@@ -7,21 +7,16 @@ import {
   User,
   UserPlus,
   LogIn,
-  Info,
   Eye,
   EyeOff,
+  Building2,
 } from 'lucide-react';
-import {
-  DEMO_ADMIN_CREDENTIALS,
-  authenticateDemoUser,
-  createDemoSession,
-  registerDemoUser,
-} from '../utils/authDemo';
-import { DemoBadge } from '../components/DemoBadge';
+import { loginUser, registerUser } from '../utils/auth';
 
 export function AdminLoginPage({ onLogin }) {
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
+  const [department, setDepartment] = useState('Public Works Department (PWD)');
   const [email, setEmail] = useState('');
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
@@ -34,23 +29,19 @@ export function AdminLoginPage({ onLogin }) {
     e.preventDefault();
     setError('');
     if (!email.trim() || !passcode) {
-      setError('Please enter admin email and passcode.');
+      setError('Please enter administrator email and passcode.');
       return;
     }
     setLoading(true);
-    const res = await authenticateDemoUser({
-      email,
-      passcode,
-      role: 'admin',
-    });
-    setLoading(false);
-
-    if (res.error) {
-      setError(res.error);
-      return;
+    try {
+      const session = await loginUser({ email, passcode, role: 'admin' });
+      onLogin(session);
+      navigate('/admin');
+    } catch (err) {
+      setError(err.message || 'Authentication failed.');
+    } finally {
+      setLoading(false);
     }
-    onLogin(res.session);
-    navigate('/admin');
   };
 
   const handleAdminRegister = async (e) => {
@@ -74,42 +65,34 @@ export function AdminLoginPage({ onLogin }) {
     }
 
     setLoading(true);
-    const res = await registerDemoUser({
-      name,
-      email,
-      passcode,
-      role: 'admin',
-    });
-    setLoading(false);
-
-    if (res.error) {
-      setError(res.error);
-      return;
+    try {
+      const session = await registerUser({
+        name,
+        email,
+        passcode,
+        role: 'admin',
+        department,
+      });
+      onLogin(session);
+      navigate('/admin');
+    } catch (err) {
+      setError(err.message || 'Registration failed.');
+    } finally {
+      setLoading(false);
     }
-    onLogin(createDemoSession(res.user));
-    navigate('/admin');
-  };
-
-  const fillDemoAdmin = () => {
-    setEmail(DEMO_ADMIN_CREDENTIALS.email);
-    setPasscode(DEMO_ADMIN_CREDENTIALS.passcode);
-    setError('');
   };
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
       <div className="text-center mb-6">
-        <div className="inline-flex items-center gap-2 mb-3">
-          <DemoBadge />
-          <span className="text-xs font-semibold uppercase tracking-wider text-navy-800">
-            Department Demo Portal
-          </span>
-        </div>
+        <span className="inline-block rounded-full bg-navy-900/10 border border-navy-900/20 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-navy-900 mb-3">
+          Department Official Portal
+        </span>
         <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
-          Admin {mode === 'login' ? 'Sign In' : 'Register'}
+          Administrator {mode === 'login' ? 'Sign In' : 'Registration'}
         </h1>
         <p className="mt-1.5 text-sm text-slate-600">
-          Manage demo Maharashtra road projects, budgets, statuses, and construction photos.
+          Manage Maharashtra road projects, expenditure records, inspection photos, and citizen observations.
         </p>
       </div>
 
@@ -128,7 +111,7 @@ export function AdminLoginPage({ onLogin }) {
             }`}
           >
             <LogIn className="h-4 w-4" />
-            Admin Sign In
+            Official Sign In
           </button>
           <button
             type="button"
@@ -143,15 +126,8 @@ export function AdminLoginPage({ onLogin }) {
             }`}
           >
             <UserPlus className="h-4 w-4" />
-            Register Admin
+            Register Official
           </button>
-        </div>
-
-        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-950">
-          <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-          <span>
-            <strong>Demo Authentication:</strong> SHA-256 hashed passcodes, failed-attempt protection, and local demo session tokens. Not connected to any live government server.
-          </span>
         </div>
 
         {error && (
@@ -162,25 +138,9 @@ export function AdminLoginPage({ onLogin }) {
 
         {mode === 'login' ? (
           <form onSubmit={handleAdminSignIn} className="space-y-4">
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="font-semibold text-navy-900">Demo Admin Credentials:</p>
-                <p className="font-mono text-[11px] text-slate-600">
-                  {DEMO_ADMIN_CREDENTIALS.email} / {DEMO_ADMIN_CREDENTIALS.passcode}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={fillDemoAdmin}
-                className="rounded-lg bg-navy-900 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-navy-800 cursor-pointer"
-              >
-                Auto-Fill Demo
-              </button>
-            </div>
-
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                Admin Email *
+                Official Email *
               </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -188,7 +148,7 @@ export function AdminLoginPage({ onLogin }) {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@jannigrani.demo"
+                  placeholder="official@jannigrani.in"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -196,7 +156,7 @@ export function AdminLoginPage({ onLogin }) {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                Demo Passcode *
+                Passcode *
               </label>
               <div className="relative">
                 <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -204,7 +164,7 @@ export function AdminLoginPage({ onLogin }) {
                   type={showPasscode ? 'text' : 'password'}
                   value={passcode}
                   onChange={(e) => setPasscode(e.target.value)}
-                  placeholder="Enter demo passcode"
+                  placeholder="Enter official passcode"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-10 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
                 />
                 <button
@@ -224,7 +184,7 @@ export function AdminLoginPage({ onLogin }) {
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 transition cursor-pointer"
             >
               <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              {loading ? 'Authenticating...' : 'Sign In to Admin Demo Panel'}
+              {loading ? 'Authenticating...' : 'Sign In to Admin Portal'}
             </button>
           </form>
         ) : (
@@ -239,7 +199,7 @@ export function AdminLoginPage({ onLogin }) {
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Executive Engineer (Demo)"
+                  placeholder="e.g. Executive Engineer"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -247,7 +207,23 @@ export function AdminLoginPage({ onLogin }) {
 
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
-                Admin Email *
+                Department / Agency *
+              </label>
+              <div className="relative">
+                <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  placeholder="Public Works Department (PWD)"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700 mb-1.5">
+                Official Email *
               </label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
@@ -255,7 +231,7 @@ export function AdminLoginPage({ onLogin }) {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="engineer@jannigrani.demo"
+                  placeholder="engineer@mahapwd.in"
                   className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
                 />
               </div>
@@ -294,7 +270,7 @@ export function AdminLoginPage({ onLogin }) {
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 disabled:opacity-60 transition cursor-pointer"
             >
               <UserPlus className="h-4 w-4 text-emerald-400" />
-              {loading ? 'Creating Account...' : 'Register Demo Admin & Enter'}
+              {loading ? 'Creating Account...' : 'Register Official & Enter'}
             </button>
           </form>
         )}
@@ -308,7 +284,7 @@ export function AdminLoginPage({ onLogin }) {
             className="inline-flex items-center gap-1 font-semibold text-navy-900 hover:text-emerald-700"
           >
             <User className="h-3.5 w-3.5" />
-            People / Citizen Login
+            Citizen Sign In
           </Link>
         </div>
       </div>

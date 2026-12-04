@@ -2,7 +2,6 @@ import { Link } from 'react-router-dom';
 import { MapPin, Building2, HardHat, ArrowRight, Calendar } from 'lucide-react';
 import { formatINR, formatDate, clampPercent } from '../utils/formatters';
 import { StatusBadge } from './StatusBadge';
-import { DemoBadge } from './DemoBadge';
 import { SmartImage } from './SmartImage';
 
 export function ProjectCard({ project }) {
@@ -17,9 +16,11 @@ export function ProjectCard({ project }) {
           alt={project.roadName}
           className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-navy-950/70 via-transparent to-transparent" />
-        <div className="absolute top-3 left-3 flex items-center gap-2">
-          <DemoBadge />
+        <div className="absolute inset-0 bg-gradient-to-t from-navy-950/75 via-navy-950/15 to-transparent" />
+        <div className="absolute top-3 left-3">
+          <span className="rounded-full bg-navy-950/80 backdrop-blur px-2.5 py-1 text-[11px] font-semibold text-white border border-white/15">
+            {project.district}
+          </span>
         </div>
         <div className="absolute top-3 right-3">
           <StatusBadge status={project.status} />

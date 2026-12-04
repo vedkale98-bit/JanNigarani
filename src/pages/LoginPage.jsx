@@ -6,23 +6,19 @@ import {
   ArrowRight,
   CheckCircle2,
 } from 'lucide-react';
-import { DemoBadge } from '../components/DemoBadge';
 
 export function LoginPage({ session, onLogout }) {
   return (
     <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="text-center mb-10">
-        <div className="inline-flex items-center gap-2 mb-3">
-          <DemoBadge />
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Portal Selection
-          </span>
-        </div>
+        <span className="inline-block rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-3">
+          Portal Access
+        </span>
         <h1 className="text-2xl font-extrabold text-navy-900 sm:text-4xl">
           Choose Your JanNigrani Portal
         </h1>
         <p className="mt-2 text-sm text-slate-600 max-w-2xl mx-auto">
-          Select the dedicated login page for Citizens or Administrators, or register a new demonstration account.
+          Sign in to your Citizen account to track observations or enter the Department Administrator portal to manage road project records.
         </p>
       </div>
 
@@ -32,7 +28,7 @@ export function LoginPage({ session, onLogout }) {
             <CheckCircle2 className="h-5 w-5 text-emerald-700 shrink-0 mt-0.5" />
             <div>
               <p className="font-bold">
-                Signed in as {session.name} ({session.role === 'admin' ? 'Admin' : 'Citizen'})
+                Signed in as {session.name} ({session.role === 'admin' ? 'Official' : 'Citizen'})
               </p>
               <p className="text-xs text-emerald-800">{session.email}</p>
             </div>
@@ -63,17 +59,17 @@ export function LoginPage({ session, onLogout }) {
               <User className="h-6 w-6" />
             </div>
             <h2 className="text-xl font-bold text-navy-900">
-              People / Citizen Login
+              Citizen Portal Sign In
             </h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Sign in as a citizen to personalize your observation submissions, save your profile locally, and explore Maharashtra road projects.
+              Sign in as a citizen to submit site observations, track road project milestones, and follow department responses.
             </p>
           </div>
           <Link
             to="/login/people"
             className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-500 transition"
           >
-            Go to People Login
+            Citizen Sign In
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
@@ -85,17 +81,17 @@ export function LoginPage({ session, onLogout }) {
               <ShieldCheck className="h-6 w-6" />
             </div>
             <h2 className="text-xl font-bold text-navy-900">
-              Admin Demo Login
+              Department Official Sign In
             </h2>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              Sign in as a demo department administrator to add road projects, update financial figures, change statuses, and upload site photos.
+              Sign in as an authorized department administrator to publish road projects, update expenditure records, and respond to citizen observations.
             </p>
           </div>
           <Link
             to="/login/admin"
             className="mt-6 inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white hover:bg-navy-800 transition"
           >
-            Go to Admin Login
+            Official Sign In
             <ArrowRight className="h-4 w-4 text-emerald-400" />
           </Link>
         </div>
@@ -109,10 +105,10 @@ export function LoginPage({ session, onLogout }) {
           </div>
           <div>
             <h3 className="text-sm font-bold text-navy-900">
-              New to JanNigrani Demo?
+              New to JanNigrani?
             </h3>
             <p className="text-xs text-slate-600">
-              Create a new People / Citizen or Admin demo account in seconds.
+              Register a Citizen or Department Official account to get started.
             </p>
           </div>
         </div>
@@ -121,7 +117,7 @@ export function LoginPage({ session, onLogout }) {
           className="inline-flex items-center gap-2 rounded-xl border border-navy-900 px-4 py-2.5 text-xs font-semibold text-navy-900 hover:bg-navy-900 hover:text-white transition shrink-0"
         >
           <UserPlus className="h-4 w-4" />
-          Register New Account
+          Create Account
         </Link>
       </div>
     </div>

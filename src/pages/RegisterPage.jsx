@@ -6,13 +6,11 @@ import {
   ShieldCheck,
   Mail,
   KeyRound,
-  Info,
   ArrowRight,
   Eye,
   EyeOff,
 } from 'lucide-react';
-import { createDemoSession, registerDemoUser } from '../utils/authDemo';
-import { DemoBadge } from '../components/DemoBadge';
+import { registerUser } from '../utils/auth';
 
 export function RegisterPage({ onLogin }) {
   const [role, setRole] = useState('citizen');
@@ -47,32 +45,28 @@ export function RegisterPage({ onLogin }) {
     }
 
     setLoading(true);
-    const res = await registerDemoUser({ name, email, passcode, role });
-    setLoading(false);
-
-    if (res.error) {
-      setError(res.error);
-      return;
+    try {
+      const session = await registerUser({ name, email, passcode, role });
+      onLogin(session);
+      navigate(session.role === 'admin' ? '/admin' : '/projects');
+    } catch (err) {
+      setError(err.message || 'Registration failed.');
+    } finally {
+      setLoading(false);
     }
-
-    onLogin(createDemoSession(res.user));
-    navigate(res.user.role === 'admin' ? '/admin' : '/projects');
   };
 
   return (
     <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
       <div className="text-center mb-6">
-        <div className="inline-flex items-center gap-2 mb-3">
-          <DemoBadge />
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Create Demo Account
-          </span>
-        </div>
+        <span className="inline-block rounded-full bg-emerald-50 border border-emerald-200 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-emerald-700 mb-3">
+          Create Account
+        </span>
         <h1 className="text-2xl font-extrabold text-navy-900 sm:text-3xl">
           Register on JanNigrani
         </h1>
         <p className="mt-1.5 text-sm text-slate-600">
-          Create a demonstration account for People / Citizen or Admin access.
+          Create a Citizen or Department Official account to access portal features.
         </p>
       </div>
 
@@ -88,7 +82,7 @@ export function RegisterPage({ onLogin }) {
             }`}
           >
             <User className="h-4 w-4" />
-            People / Citizen
+            Citizen
           </button>
           <button
             type="button"
@@ -100,15 +94,8 @@ export function RegisterPage({ onLogin }) {
             }`}
           >
             <ShieldCheck className="h-4 w-4" />
-            Admin Demo
+            Department Official
           </button>
-        </div>
-
-        <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 flex items-start gap-2.5 text-xs text-amber-950">
-          <Info className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-          <span>
-            <strong>Prototype Registration:</strong> Your passcode is SHA-256 hashed and saved locally in your browser for demonstration only.
-          </span>
         </div>
 
         {error && (
@@ -128,7 +115,7 @@ export function RegisterPage({ onLogin }) {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={role === 'admin' ? 'e.g. PWD Demo Officer' : 'e.g. Priya Kulkarni'}
+                placeholder={role === 'admin' ? 'e.g. PWD Executive Engineer' : 'e.g. Priya Kulkarni'}
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-3 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
               />
             </div>
@@ -201,7 +188,7 @@ export function RegisterPage({ onLogin }) {
             <UserPlus className="h-4 w-4" />
             {loading
               ? 'Creating Account...'
-              : `Create ${role === 'admin' ? 'Admin Demo' : 'Citizen'} Account`}
+              : `Create ${role === 'admin' ? 'Official Admin' : 'Citizen'} Account`}
           </button>
         </form>
 
@@ -217,7 +204,7 @@ export function RegisterPage({ onLogin }) {
             to="/login/admin"
             className="inline-flex items-center gap-1 font-semibold text-navy-900 hover:underline"
           >
-            Admin Login
+            Official Sign In
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </div>
