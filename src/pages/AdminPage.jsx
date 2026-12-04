@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Plus,
   Pencil,
@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   X,
   MessageSquareText,
+  Upload,
 } from 'lucide-react';
 import { apiRequest } from '../utils/api';
 import {
@@ -18,6 +19,45 @@ import {
 } from '../data/projectsData';
 import { formatINR, clampPercent } from '../utils/formatters';
 import { StatusBadge } from '../components/StatusBadge';
+
+function compressImageFile(file, maxWidth = 1200) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please select a valid image file (JPG, PNG, or WebP).'));
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      reject(new Error('Image must be smaller than 10 MB.'));
+      return;
+    }
+
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const width = Math.round(img.width * scale);
+        const height = Math.round(img.height * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, width, height);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        URL.revokeObjectURL(objectUrl);
+        resolve(dataUrl);
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        reject(new Error('Could not process the selected image.'));
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error('Unable to load the selected image.'));
+    };
+    img.src = objectUrl;
+  });
+}
 
 const EMPTY_FORM = {
   id: '',
@@ -53,7 +93,9 @@ export function AdminPage({
   const [photoProjectId, setPhotoProjectId] = useState(projects[0]?.id || '');
   const activePhotoProjectId = photoProjectId || projects[0]?.id || '';
   const [photoUrl, setPhotoUrl] = useState(PHOTO_PRESETS[0].url);
+  const [localPhoto, setLocalPhoto] = useState(null);
   const [photoCaption, setPhotoCaption] = useState('');
+  const photoInputRef = useRef(null);
   const [feedbackList, setFeedbackList] = useState([]);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState('');
@@ -150,15 +192,37 @@ export function AdminPage({
     }
   };
 
+  const handleLocalFileChange = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setFormError('');
+    try {
+      const dataUrl = await compressImageFile(file);
+      setLocalPhoto({ name: file.name, dataUrl });
+    } catch (err) {
+      setLocalPhoto(null);
+      if (photoInputRef.current) photoInputRef.current.value = '';
+      setFormError(err.message || 'Unable to read selected image.');
+    }
+  };
+
+  const clearLocalPhoto = () => {
+    setLocalPhoto(null);
+    if (photoInputRef.current) photoInputRef.current.value = '';
+  };
+
   const handleAddPhoto = async (e) => {
     e.preventDefault();
     if (!activePhotoProjectId) return;
+    setFormError('');
     try {
+      const chosenUrl = localPhoto?.dataUrl || photoUrl.trim() || PHOTO_PRESETS[0].url;
       const updated = await onAddPhoto(activePhotoProjectId, {
-        url: photoUrl.trim() || PHOTO_PRESETS[0].url,
+        url: chosenUrl,
         caption: photoCaption.trim(),
       });
       setPhotoCaption('');
+      clearLocalPhoto();
       showToast(`Attached site photo to "${updated.roadName}".`);
     } catch (err) {
       setFormError(err.message || 'Failed to attach photo.');
@@ -445,12 +509,53 @@ export function AdminPage({
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Upload Image from Device
+              </label>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleLocalFileChange}
+                className="block w-full rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-navy-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-navy-800 cursor-pointer"
+              />
+              {localPhoto ? (
+                <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50 p-2.5">
+                  <div className="flex items-center justify-between gap-2 mb-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-900 truncate">
+                      <Upload className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      {localPhoto.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={clearLocalPhoto}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer shrink-0"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      Remove
+                    </button>
+                  </div>
+                  <img
+                    src={localPhoto.dataUrl}
+                    alt="Selected site preview"
+                    className="h-28 w-full rounded-lg object-cover border border-emerald-200"
+                  />
+                </div>
+              ) : (
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Choose a photo from your computer or phone, or pick a URL below.
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Site Image Template
               </label>
               <select
                 value={photoUrl}
                 onChange={(e) => setPhotoUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none"
+                disabled={Boolean(localPhoto)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm focus:outline-none disabled:opacity-50"
               >
                 {PHOTO_PRESETS.map((preset) => (
                   <option key={preset.url} value={preset.url}>
@@ -468,7 +573,8 @@ export function AdminPage({
                 type="url"
                 value={photoUrl}
                 onChange={(e) => setPhotoUrl(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:outline-none"
+                disabled={Boolean(localPhoto)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:outline-none disabled:opacity-50"
               />
             </div>
 
